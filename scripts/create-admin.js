@@ -13,8 +13,8 @@ try { process.loadEnvFile?.('.env'); } catch { /* environment variables only */ 
 
 const args = process.argv.slice(2).filter(arg => !arg.startsWith('--'));
 const reset = process.argv.includes('--reset');
-const username = normalizeUsername(args[0] || 'kuldeep.nagala');
-const displayName = args[1] || 'Prof. Kuldeep Singh Nagala';
+const username = normalizeUsername(args[0] || 'kuldeep.nagla');
+const displayName = args[1] || 'Dr. K.S. Nagla';
 const role = args[2] || 'admin';
 
 // Readable but strong: 4 groups of 4 from an alphabet without look-alike characters (~82 bits).

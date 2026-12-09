@@ -10,7 +10,7 @@
 - **Station** (this laptop) keeps working exactly as before. With Redis credentials in `.env` it mirrors every registration, status change and event to the cloud, and applies edits made in the cloud dashboard. If the internet drops, scans keep working and sync automatically when it returns.
 - **Cloud dashboard** shows the live view at `/` (public, read-only) and the administrator console at `/admin` (sign-in). Administrators can edit, delete, reset, export, inspect the raw Redis keys and manage accounts.
 - **Database:** Upstash Redis `respondr-rfid-triage` (free tier, AWS Mumbai). Its credentials are in `.env`, which is git-ignored.
-- **Professor's account:** username `kuldeep.nagala`. The password is in `cloud-credentials.local.txt` (git-ignored). Issue a new one with `npm run cloud:create-admin -- --reset`.
+- **Professor's account:** username `kuldeep.nagla`. The password is in `cloud-credentials.local.txt` (git-ignored). Issue a new one with `npm run cloud:create-admin -- --reset`.
 
 ## Run everything locally
 

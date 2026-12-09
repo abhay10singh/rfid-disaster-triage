@@ -63,7 +63,7 @@ function LoginScreen({ publicView, database, onBack, onSignedIn }: { publicView:
       <p>Full access to the live patient database: view, edit, delete and export records, and manage access.</p>
       {!database.configured && <div className="alert error-alert"><TriangleAlert size={16} /><span>{database.error || 'Cloud database is not configured.'}</span></div>}
       {error && <div className="alert error-alert" role="alert"><TriangleAlert size={16} /><span>{error}</span></div>}
-      <label className="portal-field"><span>Username</span><input autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={e => setUsername(e.target.value)} placeholder="e.g. kuldeep.nagala" required /></label>
+      <label className="portal-field"><span>Username</span><input autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={e => setUsername(e.target.value)} placeholder="e.g. kuldeep.nagla" required /></label>
       <label className="portal-field"><span>Password</span><input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /></label>
       <button className="button button-primary" disabled={busy || !database.configured}>{busy ? <LoaderCircle size={15} className="spin" /> : <LogIn size={15} />}Sign in</button>
       {publicView && <button type="button" className="text-button login-back" onClick={onBack}><Eye size={14} />Continue to the public live view</button>}

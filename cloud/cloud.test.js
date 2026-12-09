@@ -34,7 +34,7 @@ test('cloud API: live view, login, admin edits, commands for the station, databa
   const { redis, server, call, clearCookie } = await startCloud();
   try {
     const auth = createAuth({ redis, keys });
-    await auth.createUser({ username: 'kuldeep.nagala', displayName: 'Prof. Kuldeep Singh Nagala', password: 'correct horse battery', role: 'admin' });
+    await auth.createUser({ username: 'kuldeep.nagla', displayName: 'Dr. K.S. Nagla', password: 'correct horse battery', role: 'admin' });
 
     const health = await call('/health?ping');
     assert.equal(health.data.database.configured, true);
@@ -56,12 +56,12 @@ test('cloud API: live view, login, admin edits, commands for the station, databa
     // Admin endpoints require a session.
     assert.equal((await call(`/admin/patients/${patient.id}`, { method: 'PATCH', body: { status: 'In treatment' } })).status, 401);
     assert.equal((await call('/admin/database')).status, 401);
-    assert.equal((await call('/auth/login', { body: { username: 'kuldeep.nagala', password: 'wrong password!!' } })).status, 401);
-    const login = await call('/auth/login', { body: { username: 'Kuldeep.Nagala ', password: 'correct horse battery' } });
+    assert.equal((await call('/auth/login', { body: { username: 'kuldeep.nagla', password: 'wrong password!!' } })).status, 401);
+    const login = await call('/auth/login', { body: { username: 'Kuldeep.Nagla ', password: 'correct horse battery' } });
     assert.equal(login.status, 200);
     assert.equal(login.data.user.role, 'admin');
     assert.match(login.headers.get('set-cookie'), /HttpOnly; SameSite=Lax/);
-    assert.equal((await call('/session')).data.user.username, 'kuldeep.nagala');
+    assert.equal((await call('/session')).data.user.username, 'kuldeep.nagla');
 
     // CSRF and content-type protections.
     assert.equal((await call(`/admin/patients/${patient.id}`, { method: 'PATCH', body: { status: 'Discharged' }, headers: { Origin: 'https://evil.example' } })).status, 403);
@@ -77,12 +77,12 @@ test('cloud API: live view, login, admin edits, commands for the station, databa
     assert.equal(stored.status, 'In treatment');
     assert.equal(stored.triage, 'YELLOW');
     assert.equal(stored.rawScans, '4', 'station-owned fields are untouched');
-    assert.equal(stored.editedBy, 'Prof. Kuldeep Singh Nagala');
+    assert.equal(stored.editedBy, 'Dr. K.S. Nagla');
     const commands = (await redis.cmd('LRANGE', keys.commands, 0, -1)).map(JSON.parse);
     assert.deepEqual(commands.at(-1).fields, { status: 'In treatment', triage: 'YELLOW' }, 'only real changes are sent to the station');
     const events = (await redis.cmd('LRANGE', keys.events, 0, -1)).map(JSON.parse);
     assert.equal(events[0].type, 'admin_update');
-    assert.equal(events[0].actor, 'Prof. Kuldeep Singh Nagala');
+    assert.equal(events[0].actor, 'Dr. K.S. Nagla');
 
     const database = await call('/admin/database');
     assert.equal(database.status, 200);
@@ -96,7 +96,7 @@ test('cloud API: live view, login, admin edits, commands for the station, databa
     assert.equal((await call('/admin/users', { body: { username: 'student', displayName: 'Student Viewer', password: 'viewer password 1', role: 'viewer' } })).status, 201);
     assert.equal((await call('/admin/users', { body: { username: 'student', displayName: 'Dup', password: 'viewer password 1' } })).status, 409);
     assert.equal((await call('/admin/users')).data.users.length, 2);
-    assert.equal((await call('/admin/users/kuldeep.nagala', { method: 'DELETE' })).status, 400, 'cannot remove yourself');
+    assert.equal((await call('/admin/users/kuldeep.nagla', { method: 'DELETE' })).status, 400, 'cannot remove yourself');
     assert.equal((await call('/account/password', { body: { currentPassword: 'nope', newPassword: 'another long password' } })).status, 400);
     assert.equal((await call('/account/password', { body: { currentPassword: 'correct horse battery', newPassword: 'another long password' } })).status, 200);
 
@@ -110,7 +110,7 @@ test('cloud API: live view, login, admin edits, commands for the station, databa
     clearCookie();
 
     // Delete and reset.
-    await call('/auth/login', { body: { username: 'kuldeep.nagala', password: 'another long password' } });
+    await call('/auth/login', { body: { username: 'kuldeep.nagla', password: 'another long password' } });
     assert.equal((await call(`/admin/patients/${patient.id}`, { method: 'DELETE' })).status, 200);
     assert.equal((await call(`/admin/patients/${patient.id}`, { method: 'DELETE' })).status, 404);
     assert.equal((await call('/live')).data.patients.length, 0);
