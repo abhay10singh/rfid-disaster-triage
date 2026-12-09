@@ -31,9 +31,16 @@ npm run cloud:dev    # cloud dashboard: http://127.0.0.1:5175 (live view), /admi
 4. Deploy, then open `https://<project>.vercel.app/api/health?ping`. It should show `"configured": true`.
 5. Put the URL in the station's `.env` as `PUBLIC_DASHBOARD_URL=https://<project>.vercel.app` and restart `npm run dev`. The station's top bar and Reader settings then link to it.
 
-## Deploy to Render (alternative)
+## Deploy to Render (optional)
 
-render.com → **New → Blueprint** → pick the repository (`render.yaml`). Enter `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` when asked. The free plan sleeps after 15 minutes idle, and the first request then takes about 50 seconds, so open it once before the demo. Vercel has no such delay.
+Not needed: Vercel already hosts both the live view and the API. If you still want a backup, use render.com → **New → Web Service** → this repository:
+
+- Build command: `npm install && npm run build:portal`
+- Start command: `npm run cloud:start`
+- Health check path: `/api/health`
+- Environment: `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `REDIS_PREFIX=respondr`, `NODE_VERSION=22`
+
+The free plan sleeps after 15 minutes idle, and the first request then takes about 50 seconds. The repo has no `render.yaml`: Vercel's CLI reads it as a second service and refuses to deploy.
 
 ## Demo script
 
