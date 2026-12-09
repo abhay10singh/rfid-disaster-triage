@@ -6,3 +6,8 @@ data/*.sqlite*
 .env
 artifacts/
 logs/
+dist-portal/
+.vercel/
+*.local.txt
+.env.*
+!.env.example

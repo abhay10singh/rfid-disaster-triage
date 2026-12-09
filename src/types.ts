@@ -15,5 +15,11 @@ export interface AppState {
   scanner: { phase: 'armed' | 'present' | 'waiting'; lastSeenAt: string | null; patientId: string | null; rawScans: number; absenceMs: number };
   demoPresent: boolean; lastLine: { text: string; source: string; timestamp: string } | null;
   datasetSize: number; knownUid: string;
+  cloud: CloudSyncStatus;
+}
+export interface CloudSyncStatus {
+  enabled: boolean; phase: 'disabled' | 'connecting' | 'synced' | 'offline';
+  label?: string; host?: string; prefix?: string; lastSyncAt?: string | null; lastPushAt?: string | null;
+  lastError?: string | null; dashboardUrl?: string | null;
 }
 export interface SerialPortInfo { path: string; manufacturer: string; serialNumber: string | null }

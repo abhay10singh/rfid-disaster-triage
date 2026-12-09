@@ -7,8 +7,10 @@ import { createStore } from './store.js';
 import { ScanSession } from './session.js';
 import { SerialManager } from './serial.js';
 import { KNOWN_UID, samplePatients } from './patients.js';
+import { CloudSync } from './cloud-sync.js';
+import { STATUSES, TRIAGES } from '../cloud/schema.js';
 
-export function createApplication({ databasePath = resolve('data/triage.sqlite'), SerialClass = SerialManager, tickMs = 100 } = {}) {
+export function createApplication({ databasePath = resolve('data/triage.sqlite'), SerialClass = SerialManager, tickMs = 100, cloud = null } = {}) {
   const app = express();
   const http = createServer(app);
   const io = new Server(http, { maxHttpBufferSize: 16_384 });
@@ -20,12 +22,14 @@ export function createApplication({ databasePath = resolve('data/triage.sqlite')
   let closed = false;
   let broadcastTimer = null;
   let arrivalsToNotify = [];
+  let cloudSync = null;
   const snapshot = () => ({ patients: store.patients(), events: store.events(200, false), mode,
     serial: serial.status, scanner: session.state, demoPresent: demoTimer !== null,
-    lastLine, datasetSize: samplePatients.length, knownUid: KNOWN_UID });
+    lastLine, datasetSize: samplePatients.length, knownUid: KNOWN_UID,
+    cloud: cloudSync ? cloudSync.status : { enabled: false, phase: 'disabled' } });
   // A held tag can generate hundreds of reads each second. Keep every database
   // update, but publish one fresh UI snapshot per 100 ms instead of per read.
-  const broadcast = () => {
+  const emitState = () => {
     if (closed || broadcastTimer) return;
     broadcastTimer = setTimeout(() => {
       broadcastTimer = null;
@@ -36,6 +40,8 @@ export function createApplication({ databasePath = resolve('data/triage.sqlite')
       for (const patient of arrivals) io.emit('arrival', patient);
     }, 100);
   };
+  // Every local data/state change is also offered to the cloud mirror (throttled inside CloudSync).
+  const broadcast = () => { emitState(); cloudSync?.notify(); };
   const sessionOptions = { store,
     absenceMs: Number(store.getSetting('absenceMs')) || 2000,
     onChange: broadcast, onArrival: patient => { arrivalsToNotify.push(patient); broadcast(); } };
@@ -87,6 +93,61 @@ export function createApplication({ databasePath = resolve('data/triage.sqlite')
     if (!hold) presentationTimer = setTimeout(stopDemo, 850);
     broadcast();
   };
+
+  // Edits made by administrators in the cloud dashboard, applied to the station's SQLite copy.
+  const applyCloudCommand = command => {
+    const actor = String(command.actor || 'Cloud administrator').slice(0, 80);
+    if (command.type === 'update' && typeof command.id === 'string') {
+      const fields = {};
+      const input = command.fields || {};
+      if (typeof input.name === 'string' && input.name.trim()) fields.name = input.name.trim().slice(0, 80);
+      if (Number.isInteger(input.age) && input.age >= 0 && input.age <= 120) fields.age = input.age;
+      if (typeof input.injury === 'string' && input.injury.trim()) fields.injury = input.injury.trim().slice(0, 120);
+      if (TRIAGES.includes(input.triage)) fields.triage = input.triage;
+      if (STATUSES.includes(input.status)) fields.status = input.status;
+      if (!Object.keys(fields).length) return false;
+      const result = store.db.prepare(`UPDATE registrations SET ${Object.keys(fields).map(field => `${field} = @${field}`).join(', ')} WHERE id = @id`).run({ ...fields, id: command.id });
+      if (!result.changes) return false;
+      const summary = Object.entries(fields).map(([field, value]) => `${field} → ${value}`).join(', ');
+      store.event({ type: 'cloud_update', message: `${actor} updated ${command.id} from the cloud dashboard: ${summary}.`, source: 'cloud', patientId: command.id, demoRelated: 1 });
+      return true;
+    }
+    if (command.type === 'delete' && typeof command.id === 'string') {
+      const result = store.db.prepare('DELETE FROM registrations WHERE id = ?').run(command.id);
+      if (!result.changes) return false;
+      store.event({ type: 'cloud_delete', message: `${actor} deleted ${command.id} from the cloud dashboard. The profile can be registered again.`, source: 'cloud', patientId: command.id, demoRelated: 1 });
+      return true;
+    }
+    if (command.type === 'reset') {
+      stopDemo();
+      store.reset();
+      arrivalsToNotify = [];
+      hardwareSession.resetPatients();
+      demoSession.resetPatients();
+      store.event({ type: 'cloud_reset', message: `${actor} reset all patient data from the cloud dashboard.`, source: 'cloud' });
+      return true;
+    }
+    return false;
+  };
+  if (cloud?.redis) {
+    let lastCloudPhase = null;
+    cloudSync = new CloudSync({
+      redis: cloud.redis, store, prefix: cloud.prefix, dashboardUrl: cloud.dashboardUrl || null, ...(cloud.options || {}),
+      getStation: () => ({ mode, serial: { phase: serial.status.phase, path: serial.status.path }, scanner: { phase: session.state.phase, patientId: session.state.patientId },
+        absenceMs: session.absenceMs, datasetSize: samplePatients.length, knownUid: KNOWN_UID }),
+      applyCommand: applyCloudCommand,
+      onApplied: broadcast,
+      onStatus: status => {
+        let logged = false;
+        if (status.phase !== lastCloudPhase) {
+          if (status.phase === 'synced') { store.event({ type: 'cloud_connected', message: `Cloud sync active · ${status.label}. Records are mirrored to the shared database.`, source: 'system' }); logged = true; }
+          else if (status.phase === 'offline' && lastCloudPhase === 'synced') { store.event({ type: 'cloud_offline', message: `Cloud sync interrupted: ${status.lastError} Records stay saved locally and sync automatically.`, source: 'system' }); logged = true; }
+          lastCloudPhase = status.phase;
+        }
+        if (logged) broadcast(); else emitState();
+      },
+    });
+  }
 
   app.disable('x-powered-by');
   app.use(express.json({ limit: '8kb' }));
@@ -177,13 +238,15 @@ export function createApplication({ databasePath = resolve('data/triage.sqlite')
     res.status(400).json({ error: error.message || 'Request could not be completed.' });
   });
   io.on('connection', socket => socket.emit('state', snapshot()));
-  return { app, http, io, store, get session() { return session; }, serial, snapshot,
+  cloudSync?.start();
+  return { app, http, io, store, get session() { return session; }, serial, snapshot, cloudSync,
     async close() {
-      closed = true;
       clearInterval(ticker);
-      clearTimeout(broadcastTimer);
       stopDemo();
       await serial.disconnect();
+      await cloudSync?.stop();
+      closed = true;
+      clearTimeout(broadcastTimer);
       await new Promise(resolve => io.close(resolve));
       store.close();
     },

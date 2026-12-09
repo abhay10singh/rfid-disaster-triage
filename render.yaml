@@ -1,0 +1,22 @@
+# Optional alternative to Vercel: one Render web service serving the live view + API.
+# Render dashboard -> New -> Blueprint -> pick this repository. Then fill in the two secrets.
+services:
+  - type: web
+    name: respondr-cloud-dashboard
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm install && npm run build:portal
+    startCommand: npm run cloud:start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
+      - key: REDIS_PREFIX
+        value: respondr
+      - key: PUBLIC_VIEW
+        value: "true"

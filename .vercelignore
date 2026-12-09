@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+*.local.txt
+data/
+logs/
+artifacts/
+.npm-cache/
+node_modules/
+dist/
+dist-portal/
+.claude/

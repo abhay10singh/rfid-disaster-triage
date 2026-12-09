@@ -2,6 +2,17 @@
 
 A working local dashboard for the **Automated RFID Patient Intake System for Disaster Triage** B.Tech project. React, Vite, TypeScript and Tailwind frontend; Express, Socket.IO, SerialPort and SQLite backend. No paid API, cloud database, browser COM access, or external font requests.
 
+## Cloud dashboard (live view + administrator console)
+
+The station can mirror everything to a shared **Upstash Redis** database. A cloud dashboard deployed on **Vercel** (or Render) then shows the intake live on any phone, and lets an administrator sign in to edit, delete, reset and export records, inspect the raw Redis keys, and manage accounts. Edits flow back to the station automatically. Scanning still works offline and catches up when the connection returns. Setup, deployment and the demo script are in **[DEPLOY.md](DEPLOY.md)**.
+
+```powershell
+copy .env.example .env      # then fill in the Upstash REST URL + token
+npm run dev                 # station, now syncing to Redis
+npm run cloud:dev           # cloud dashboard on http://127.0.0.1:5175 (/admin to sign in)
+npm run cloud:create-admin  # create/reset the professor's administrator account
+```
+
 ## Run on Windows
 
 Install **Node.js 20.15 or newer** with npm. The project was verified with Node 20.15. Open PowerShell in this folder:
@@ -129,6 +140,16 @@ server/*.test.js             Unit and integration tests
 e2e/dashboard.spec.ts        Headless desktop/mobile browser workflow
 playwright.config.ts        Isolated test servers and browser configuration
 scripts/e2e-server.js        In-memory test-only service
+server/cloud-sync.js         Station ↔ Redis sync (field-level diff push + admin command queue)
+cloud/app.js                 Cloud API (live view, auth, admin edits, database explorer, users)
+cloud/auth.js                scrypt passwords, Redis-backed sessions, login rate limit
+cloud/redis.js               Upstash REST / Redis TCP / in-memory client
+cloud/schema.js              Shared Redis key layout
+cloud/server.js              Standalone cloud server (local dev and Render)
+api/index.js                 Vercel serverless entry
+src/portal/                  Cloud dashboard UI (live view + admin console)
+scripts/create-admin.js      Creates/resets dashboard accounts
+scripts/mock-upstash.js      Offline Upstash-compatible mock for development
 ```
 
 Implementation references: [SerialPort API](https://serialport.io/docs/api-serialport/), [SerialPort usage](https://serialport.io/docs/guide-usage/), and [Socket.IO server initialization](https://socket.io/docs/v4/server-initialization/).
